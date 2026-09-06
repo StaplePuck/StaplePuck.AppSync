@@ -1,10 +1,13 @@
 import { util } from '@aws-appsync/utils';
 
 export function request(ctx) {
-  const { id, ...values } = ctx.arguments.input;
+  let { id, ...values } = ctx.arguments.input;
+  if (!id) {
+    id = util.autoId();
+  }
   const PK = `SEASON#${id}`;
   const SK = `SEASON#${id}`;
-  return dynamodbPutRequest({ key: { PK, SK }, values: { ...values, PK, SK, id, type: "SEASON" } });
+  return dynamodbPutRequest({ key: { PK, SK }, values: { ...values, PK, SK, id, type: "SEASON", GSI1PK: PK, GSI1SK: PK } });
 }
 
 export function response(ctx) {

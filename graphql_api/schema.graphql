@@ -1,5 +1,5 @@
 input SeasonInput {
-    id: String!
+    id: String
     sportId: String!
     sport: SportInput
     fullName: String!
@@ -79,6 +79,19 @@ input LeagueInput {
     numberPerPositions: [NumberPerPositionInput]
 }
 
+input UpdateLeagueInput {
+    id: String!
+    announcement: String
+    description: String
+    paymentInfo: String
+    isLocked: Boolean
+    allowMultipleTeams: Boolean
+    isActive: Boolean
+    scoringRules: [ScoringRuleInput]
+    playersPerTeam: Int
+    numberPerPositions: [NumberPerPositionInput]
+}
+
 input ScoringRuleInput {
     positionTypeId: Int!
     positionType: PositionTypeInput
@@ -133,19 +146,133 @@ input HScoreItemInput {
     positionRank: Int!
 }
 
+input CreateFantasyTeamInput {
+    name: String!
+    gm: CreateUserInput
+    leagueId: String!
+}
+
+input UpdateFantasyTeamNameInput {
+    id: String!
+    name: String!
+}
+
+input UpdateFantasyTeamLineupInput {
+    id: String!
+    fantasyLeaguePlayers: [FantasyTeamPlayerInput]!
+}
+
+input UpdateFantasyTeamPaymentInput {
+    id: String!
+    isPaid: Boolean!
+}
+
+input FantasyTeamPlayerInput {
+    id: String!
+}
+
+input CreateUserInput {
+    id: String
+    name: String!
+    email: String!
+}
+
+input UpdateUserInput {
+    email: String!
+    receiveEmails: Boolean
+    receiveNotifications: Boolean
+    receiveNegativeNotifications: Boolean
+}
+
+input NotificationTokenInput {
+    token: String!
+}
+
+input RemoveNotificationTokenInput {
+    userId: String!
+    token: String!
+}
+
+input UpdateTeamStateInput {
+    seasonId: String!
+    teamId: String!
+    gameState: GameState!
+}
+
+input UpdatePlayerStatsInput {
+    gameDate: String!
+    seasonId: String!
+    round: Int!
+    playerId: String!
+    playerScore: PlayerScoreInput!
+}
+
+input PlayerScoreInput {
+    scoringTypeId: String!
+    total: Int!
+    adminOverride: Boolean
+}
+
+input UpdatePlayerCalculatedScoreInput {
+    playerId: String!
+    leagueId: String!
+    scoring: [PlayerCalculatedScoreItemInput]!
+    gameState: GameState!
+    score: Int!
+    todaysScore: Int!
+}
+
+input PlayerCalculatedScoreItemInput {
+    # playerId: String!
+    # leagueId: String!
+    scoringTypeId: String!
+    total: Int!
+    todaysTotal: Int!
+    socre: Int!
+    todaysScore: Int!
+}
+
+
 type Mutation {
-    createSeason(input: SeasonInput!): Season!
+    createSport(input: SportInput!): Sport! @aws_iam
+    
+    createSeason(input: SeasonInput!): Season! @aws_iam
 
-    createSport(input: SportInput!): Sport!
+    createTeam(input: TeamInput!): Team! @aws_iam
 
-    createTeam(input: TeamInput!): Team!
+    createPlayer(input: PlayerInput!): Player! @aws_iam
 
-    createPlayer(input: PlayerInput!): Player!
+    createLeague(input: LeagueInput!): League! @aws_iam
+    updateLeague(input: UpdateLeagueInput!): League! @aws_oidc
+    # TODO Update league, locked, ... announcment, ...
+    createSpan(input: SpanInput!): Span! @aws_iam
 
-    createLeague(input: LeagueInput!): League!
-    createSpan(input: SpanInput!): Span!
+    createPlayerHistory(input: PlayerHistoryInput!): PlayerHistory! @aws_iam
 
-    createPlayerHistory(input: PlayerHistoryInput!): PlayerHistory!
+    
+    createFantasyTeam(input: CreateFantasyTeamInput!): FantasyTeam! @aws_oidc
+    updateFantasyTeamName(input: UpdateFantasyTeamNameInput!): FantasyTeam! @aws_oidc
+    updateFantasyTeamLineup(input: UpdateFantasyTeamLineupInput!): FantasyTeam! @aws_oidc
+    updateFantasyTeamPayment(input: UpdateFantasyTeamPaymentInput!): FantasyTeam! @aws_oidc
+
+    createUser(input: CreateUserInput!): User! @aws_oidc
+    updateUser(input: UpdateUserInput!): User! @aws_oidc
+    addNotificationToken(input: NotificationTokenInput!): NotificationToken @aws_oidc
+    removeNotificationToken(input: RemoveNotificationTokenInput!): NotificationToken
+
+    updateTeamState(input: UpdateTeamStateInput!): Team
+
+    updatePlayerStatsOnDate(input: UpdatePlayerStatsInput!): PlayerStatsOnDate
+
+    updatePlayerCalculatedScore(input: UpdatePlayerCalculatedScoreInput): PlayerCalculatedScoreUpdate
+    # do we just do it by team
+    # updatePlayerGameState(): PlayerCalculatedScore
+}
+
+enum GameState {
+    Inactive
+    Active
+    Eliminated
 }
 
 type Season {
@@ -204,6 +331,7 @@ type Team {
     locationName: String!
     externalId: String
     externalId2: String
+    gameState: GameState
 }
 
 type NumberPerPosition {
@@ -214,7 +342,6 @@ type NumberPerPosition {
 type League {
     id: String
     name: String!
-    seasonId: String!
     season: Season!
     announcement: String
     description: String
@@ -225,6 +352,13 @@ type League {
     numberPerPositions: [NumberPerPosition]
     playersPerTeam: Int!
     scoringRules: [ScoringRule]
+    commissioners: [UserInfo]!
+    fantasyTeams: [FantasyTeamInfo]
+}
+
+type LeagueInfo {
+    id: String
+    name: String!
 }
 
 type ScoringRule {
@@ -282,14 +416,138 @@ type HScoreItem {
     positionRank: Int!
 }
 
+type PlayerStatsOnDate {
+    gameDate: String!
+    seasonId: String!
+    round: Int!
+    playerId: String!
+    # player: PlayerInfo!
+    scores: [PlayerScore]!
+}
+
+type PlayerInfo {
+    id: String!
+    fullName: String!
+    positionTypeId: String!
+}
+
+type PlayerScore {
+    scoringTypeId: String!
+    total: Int!
+    adminOverride: Boolean
+}
+
+type FantasyTeam {
+    id: String!
+    gm: UserInfo!
+    name: String!
+    league: LeagueInfo!
+    isPaid: Boolean
+    isValid: Boolean
+    rank: Int!
+    score: Int!
+    todaysScore: Int!
+    fantasyTeamPlayers: [FantasyTeamPlayer]!
+}
+
+type FantasyTeamInfo {
+    id: String!
+    gm: UserInfo!
+    name: String!
+    league: LeagueInfo!
+    isPaid: Boolean
+    isValid: Boolean
+    rank: Int!
+    score: Int!
+    todaysScore: Int!
+}
+
+type FantasyTeamPlayer {
+    fantasyTeamId: String!
+    playerId: String!
+    player: Player!
+    calculatedScore: PlayerCalculatedScore!
+}
+
+type FantasyLeaguePlayer {
+    leagueId: String!
+    playerId: String!
+    player: Player!
+    calculatedScore: PlayerCalculatedScore!
+    numberOfSelectedByTeams: Int!
+}
+
+type PlayerCalculatedScore {
+    playerId: String!
+    leagueId: String!
+    scoring: [PlayerCalculatedScoreItem]!
+    gameState: GameState!
+    score: Int!
+    todaysScore: Int!
+}
+
+type PlayerCalculatedScoreUpdate {
+    playerId: String!
+    leagueId: String!
+    scoring: [PlayerCalculatedScoreItem]!
+    gameState: GameState!
+    score: Int!
+    todaysScore: Int!
+    fantasyTeams: [String]!
+}
+
+type PlayerCalculatedScoreItem {
+    playerId: String!
+    leagueId: String!
+    scoringTypeId: String!
+    total: Int!
+    todaysTotal: Int!
+    socre: Int!
+    todaysScore: Int!
+}
+
+
+type UserInfo {
+    id: String!
+    name: String!
+}
+
+type User {
+    id: String!
+    name: String!
+    email: String!
+    receiveEmails: Boolean
+    receiveNotifications: Boolean
+    receiveNegativeNotifications: Boolean
+    notificationTokens: [NotificationToken]!
+}
+
+type NotificationToken {
+    token: String!
+    created: AWSDateTime!
+}
 
 type Query{
     league(leagueId: ID!): League
     season(seasonId: ID!): Season
     spans(leagueId: ID!): [Span]
 
-    playersHistoryByLeague(leagueId: ID!): [PlayerHistory]
+    playersHistoryByLeague(leagueId: ID!, teamId ID, positionTypeId: ID): [PlayerHistory]
 
     playersBySeason(seasonId: ID!): [Player]
     teamsBySeason(seasonId: ID!): [Team]
+
+    #sport(sportId: ID!): Sport
+
+    user: User @aws_oidc
+    myFantasyTeams: [FantasyTeam]! @aws_oidc
+
+    fantasyTeam(fantasyTeamId: ID!): FantasyTeam
+    fantasyTeams(leagueId: ID!): [FantasyTeam]!
+
+    fantasyLeaguePlayers(leagueId: ID!, teamId: ID, positionTypeId: ID): [FantasyLeaguePlayer]
+
+    playerStats(seasonId: ID!): [PlayerStatsOnDate]!
+    playerStatsForPlayer(seasonId: ID!, playerId: ID!): [PlayerStatsOnDate]!
+    playerStatsOnDate(seasonId: ID!, gameDate: ID!): [PlayerStatsOnDate]!
 }

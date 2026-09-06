@@ -12,7 +12,7 @@
 - League
 - Fantasy Team
 - Fantasy Team Player
-- Player Fantasy Score
+- Fantasy League Player
 - Player Score for league
 
 - User
@@ -63,7 +63,7 @@ Get team id based on external id
 |Span|LEAGUE#{id}|SPAN#{id}|
 |Player History|LEAGUE#{id}|#PHISTORY#{playerId}|
 |Sport|SPORT#{id}|SPORT#{id}|
-|Player Stats On Date|PLAYER#{id}|#DATE#{dateId}|
+|Player Stats On Date|PLAYER#{id}|DATE#{dateId}|
 |Fantasy Team|FANTASYTEAM#{id}|FANTASYTEAM#{id}|
 |Fantasy Team Player|FANTASYTEAM#{id}|PLAYER#{id}|
 |Player Score|LEAGUE#{id}|PLAYER#{id}|
@@ -80,27 +80,32 @@ season
 |Team|||
 |Player|SEASON#{id}|PLAYER#{id}|
 |Span|||
-|Player History|||
+
+|Player History|LEAGUE#{id}|TEAM#{id}|
+
 |Sport|||
 |Player Stats On Date|SEASON#{id}|PLAYER#{id}|
+|Fantasy League Player|||
 |Fantasy Team|USER#{extId}|FANTASYTEAM#{id}|
 |Fantasy Team Player|||
-|Player Score|LEAGUE#{id}|PLAYER#{id}|
+|Player Score|LEAGUE#{id}|IGNORE PLAYERSCORE#{id}|
 |User|USER#{extId}|USER#{id}|
 
 #### GSI2
 league
-|Entity|GSI1PK|GSI1SK|
+|Entity|GSI2PK|GSI2SK|
 |:-----|:-----:|:----:|
 |SEASON|||
 |League|LEAGUE#{id}|LEAGUE#{id}|
 |Team|||
 |Player|||
 |Span|||
-|Player History|||
+
+|Player History|LEAGUE#{id}|POSITION#{id}|
+
 |Sport|||
 |Player Stats On Date|SEASON#{id}|#DATE#{dateId}|
 |Fantasy Team|LEAGUE#{id}|FANTASYTEAM#{id}|
-|Fantasy Team Player|LEAGUE#{id}|PLAYER#{id}|
+|Fantasy Team Player|LEAGUE#{id}|PLAYER#{playerId}|
 |Player Score|||
 |User|||

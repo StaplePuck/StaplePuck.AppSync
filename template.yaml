@@ -1,11 +1,14 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 Description: AppSync API for StaplePuck
-
+Parameters:
+  Auth0Issuer: 
+    Type: String
 Resources:
-  StatsTable:
+  DynamoTable:
     Type: "AWS::DynamoDB::Table"
     Properties:
+      TableName: !Sub "${AWS::StackName}-Table"
       BillingMode: PAY_PER_REQUEST
       AttributeDefinitions:
         - AttributeName: PK
@@ -43,111 +46,322 @@ Resources:
           Projection:
             ProjectionType: ALL
 
+  UpdateFantasyTeamFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: HttpApi::HttpApi.LambdaEntryPoint::FunctionHandlerAsync
+      Runtime: dotnet8
+      CodeUri: src/StaplePuck.AppSync.UpdateFantasyTeamLineup
+      MemorySize: 256
+      Timeout: 30
+      Policies:
+      - AWSLambda_FullAccess
   GraphQLAPI:
     Type: AWS::Serverless::GraphQLApi
     Properties:
+      Name: !Sub "${AWS::StackName}-GraphQLAPI"
       SchemaUri: ./graphql_api/schema.graphql
       ApiKeys:
         TestApiKey:
           Description: Test Api Key
       Auth:
         Type: API_KEY
+        Additional:
+          - Type: AWS_IAM
+          - Type: OPENID_CONNECT
+            OpenIDConnect:
+              Issuer: !Ref Auth0Issuer
+      EnvironmentVariables:
+        TableName:  !Select [1, !Split ['/', !GetAtt DynamoTable.Arn]] 
       DataSources:
         DynamoDb:
           ItemsDataSource:
-            TableName: !Ref StatsTable
-            TableArn: !GetAtt StatsTable.Arn
+            TableName: !Ref DynamoTable
+            TableArn: !GetAtt DynamoTable.Arn
+        Lambda:
+          UpdateFantasyTeamLineupLambda:
+            FunctionArn: !GetAtt UpdateFantasyTeamFunction.Arn
+
       Functions:
-        CreateLeagueFunction:
+        CreateFantasyTeamFunction:
           Runtime: 
             Name: APPSYNC_JS
             Version: 1.0.0
           DataSource: ItemsDataSource
-          CodeUri: ./graphql_api/resolvers/functions/CreateLeagueFunction.js
-      
-        CreatePlayerFunction:
+          CodeUri: ./graphql_api/resolvers/functions/FantasyTeam/CreateFantasyTeamFunction.js
+        
+        FantasyTeamFunction:
           Runtime: 
             Name: APPSYNC_JS
             Version: 1.0.0
           DataSource: ItemsDataSource
-          CodeUri: ./graphql_api/resolvers/functions/CreatePlayerFunction.js
+          CodeUri: ./graphql_api/resolvers/functions/FantasyTeam/FantasyTeamFunction.js
+        
+        FantasyTeamsFunction:
+          Runtime: 
+            Name: APPSYNC_JS
+            Version: 1.0.0
+          DataSource: ItemsDataSource
+          CodeUri: ./graphql_api/resolvers/functions/FantasyTeam/FantasyTeamsFunction.js
+        
+        GetFantasyTeamInfoFunction:
+          Runtime: 
+            Name: APPSYNC_JS
+            Version: 1.0.0
+          DataSource: ItemsDataSource
+          CodeUri: ./graphql_api/resolvers/functions/FantasyTeam/GetFantasyTeamInfoFunction.js
+
+        GetLeagueInfoFunction:
+          Runtime: 
+            Name: APPSYNC_JS
+            Version: 1.0.0
+          DataSource: ItemsDataSource
+          CodeUri: ./graphql_api/resolvers/functions/FantasyTeam/GetLeagueInfoFunction.js
+
+        GetLeagueTeamsInfoFunction:
+          Runtime: 
+            Name: APPSYNC_JS
+            Version: 1.0.0
+          DataSource: ItemsDataSource
+          CodeUri: ./graphql_api/resolvers/functions/FantasyTeam/GetLeagueTeamsInfoFunction.js
+
+        GetLeagueTeamsLineupsFunction:
+          Runtime: 
+            Name: APPSYNC_JS
+            Version: 1.0.0
+          DataSource: ItemsDataSource
+          CodeUri: ./graphql_api/resolvers/functions/FantasyTeam/GetLeagueTeamsLineupsFunction.js
+
+        UpdateFantasyTeamLineupFunction:
+          Runtime: 
+            Name: APPSYNC_JS
+            Version: 1.0.0
+          DataSource: UpdateFantasyTeamLineupLambda
+          CodeUri: ./graphql_api/resolvers/functions/FantasyTeam/UpdateFantasyTeamLineupFunction.js
+
+        UpdateFantasyTeamNameFunction:
+          Runtime: 
+            Name: APPSYNC_JS
+            Version: 1.0.0
+          DataSource: ItemsDataSource
+          CodeUri: ./graphql_api/resolvers/functions/FantasyTeam/UpdateFantasyTeamNameFunction.js
+
+        UpdateFantasyTeamPaymentFunction:
+          Runtime: 
+            Name: APPSYNC_JS
+            Version: 1.0.0
+          DataSource: ItemsDataSource
+          CodeUri: ./graphql_api/resolvers/functions/FantasyTeam/UpdateFantasyTeamPaymentFunction.js
 
         CreatePlayerHistoryFunction:
           Runtime: 
             Name: APPSYNC_JS
             Version: 1.0.0
           DataSource: ItemsDataSource
-          CodeUri: ./graphql_api/resolvers/functions/CreatePlayerHistoryFunction.js
-
-        CreateSeasonFunction:
-          Runtime: 
-            Name: APPSYNC_JS
-            Version: 1.0.0
-          DataSource: ItemsDataSource
-          CodeUri: ./graphql_api/resolvers/functions/CreateSeasonFunction.js
+          CodeUri: ./graphql_api/resolvers/functions/History/CreatePlayerHistoryFunction.js
 
         CreateSpanFunction:
           Runtime: 
             Name: APPSYNC_JS
             Version: 1.0.0
           DataSource: ItemsDataSource
-          CodeUri: ./graphql_api/resolvers/functions/CreateSpanFunction.js
-
-        CreateSportFunction:
-          Runtime: 
-            Name: APPSYNC_JS
-            Version: 1.0.0
-          DataSource: ItemsDataSource
-          CodeUri: ./graphql_api/resolvers/functions/CreateSportFunction.js
-
-        CreateTeamFunction:
-          Runtime: 
-            Name: APPSYNC_JS
-            Version: 1.0.0
-          DataSource: ItemsDataSource
-          CodeUri: ./graphql_api/resolvers/functions/CreateTeamFunction.js
-
-        LeagueFunction:
-          Runtime: 
-            Name: APPSYNC_JS
-            Version: 1.0.0
-          DataSource: ItemsDataSource
-          CodeUri: ./graphql_api/resolvers/functions/LeagueFunction.js
+          CodeUri: ./graphql_api/resolvers/functions/History/CreateSpanFunction.js
 
         PlayersHistoryByLeagueFunction:
           Runtime: 
             Name: APPSYNC_JS
             Version: 1.0.0
           DataSource: ItemsDataSource
-          CodeUri: ./graphql_api/resolvers/functions/PlayersHistoryByLeagueFunction.js
-
-        PlayersBySeasonFunction:
-          Runtime: 
-            Name: APPSYNC_JS
-            Version: 1.0.0
-          DataSource: ItemsDataSource
-          CodeUri: ./graphql_api/resolvers/functions/PlayersBySeasonFunction.js
-        
-        SeasonFunction:
-          Runtime: 
-            Name: APPSYNC_JS
-            Version: 1.0.0
-          DataSource: ItemsDataSource
-          CodeUri: ./graphql_api/resolvers/functions/SeasonFunction.js
+          CodeUri: ./graphql_api/resolvers/functions/History/PlayersHistoryByLeagueFunction.js
 
         SpansFunction:
           Runtime: 
             Name: APPSYNC_JS
             Version: 1.0.0
           DataSource: ItemsDataSource
-          CodeUri: ./graphql_api/resolvers/functions/SpansFunction.js
+          CodeUri: ./graphql_api/resolvers/functions/History/SpansFunction.js
+
+        CreateLeagueFunction:
+          Runtime: 
+            Name: APPSYNC_JS
+            Version: 1.0.0
+          DataSource: ItemsDataSource
+          CodeUri: ./graphql_api/resolvers/functions/League/CreateLeagueFunction.js
+
+        LeagueFunction:
+          Runtime: 
+            Name: APPSYNC_JS
+            Version: 1.0.0
+          DataSource: ItemsDataSource
+          CodeUri: ./graphql_api/resolvers/functions/League/LeagueFunction.js
+        
+        UpdateLeagueFunction:
+          Runtime: 
+            Name: APPSYNC_JS
+            Version: 1.0.0
+          DataSource: ItemsDataSource
+          CodeUri: ./graphql_api/resolvers/functions/League/UpdateLeagueFunction.js
+
+        CreatePlayerFunction:
+          Runtime: 
+            Name: APPSYNC_JS
+            Version: 1.0.0
+          DataSource: ItemsDataSource
+          CodeUri: ./graphql_api/resolvers/functions/Player/CreatePlayerFunction.js
+
+        PlayersBySeasonFunction:
+          Runtime: 
+            Name: APPSYNC_JS
+            Version: 1.0.0
+          DataSource: ItemsDataSource
+          CodeUri: ./graphql_api/resolvers/functions/Player/PlayersBySeasonFunction.js
+
+        FantasyLeaguePlayersFunction:
+          Runtime: 
+            Name: APPSYNC_JS
+            Version: 1.0.0
+          DataSource: ItemsDataSource
+          CodeUri: ./graphql_api/resolvers/functions/Scoring/FantasyLeaguePlayersFunction.js
+        
+        GetFantasyTeamsForPlayerFunction:
+          Runtime: 
+            Name: APPSYNC_JS
+            Version: 1.0.0
+          DataSource: ItemsDataSource
+          CodeUri: ./graphql_api/resolvers/functions/Scoring/GetFantasyTeamsForPlayerFunction.js
+
+        GetPlayerFunction:
+          Runtime: 
+            Name: APPSYNC_JS
+            Version: 1.0.0
+          DataSource: ItemsDataSource
+          CodeUri: ./graphql_api/resolvers/functions/Scoring/GetPlayerFunction.js
+
+        UpdatePlayerCalculatedScoreFunction:
+          Runtime: 
+            Name: APPSYNC_JS
+            Version: 1.0.0
+          DataSource: ItemsDataSource
+          CodeUri: ./graphql_api/resolvers/functions/Scoring/UpdatePlayerCalculatedScore.js
+
+        CreateSeasonFunction:
+          Runtime: 
+            Name: APPSYNC_JS
+            Version: 1.0.0
+          DataSource: ItemsDataSource
+          CodeUri: ./graphql_api/resolvers/functions/Season/CreateSeasonFunction.js
+        
+        SeasonFunction:
+          Runtime: 
+            Name: APPSYNC_JS
+            Version: 1.0.0
+          DataSource: ItemsDataSource
+          CodeUri: ./graphql_api/resolvers/functions/Season/SeasonFunction.js
+
+        CreateSportFunction:
+          Runtime: 
+            Name: APPSYNC_JS
+            Version: 1.0.0
+          DataSource: ItemsDataSource
+          CodeUri: ./graphql_api/resolvers/functions/Sport/CreateSportFunction.js
+
+        PlayerStatsForPlayerFunction:
+          Runtime: 
+            Name: APPSYNC_JS
+            Version: 1.0.0
+          DataSource: ItemsDataSource
+          CodeUri: ./graphql_api/resolvers/functions/Stats/PlayerStatsForPlayerFunction.js
+
+        PlayerStatsFunction:
+          Runtime: 
+            Name: APPSYNC_JS
+            Version: 1.0.0
+          DataSource: ItemsDataSource
+          CodeUri: ./graphql_api/resolvers/functions/Stats/PlayerStatsFunction.js
+        
+        PlayerStatsOnDateFunction:
+          Runtime: 
+            Name: APPSYNC_JS
+            Version: 1.0.0
+          DataSource: ItemsDataSource
+          CodeUri: ./graphql_api/resolvers/functions/Stats/PlayerStatsOnDateFunction.js
+        
+        UpdatePlayerStatsOnDateFunction:
+          Runtime: 
+            Name: APPSYNC_JS
+            Version: 1.0.0
+          DataSource: ItemsDataSource
+          CodeUri: ./graphql_api/resolvers/functions/Stats/UpdatePlayerStatsOnDateFunction.js
+
+        CreateTeamFunction:
+          Runtime: 
+            Name: APPSYNC_JS
+            Version: 1.0.0
+          DataSource: ItemsDataSource
+          CodeUri: ./graphql_api/resolvers/functions/Team/CreateTeamFunction.js
         
         TeamsBySeasonFunction:
           Runtime: 
             Name: APPSYNC_JS
             Version: 1.0.0
           DataSource: ItemsDataSource
-          CodeUri: ./graphql_api/resolvers/functions/TeamsBySeasonFunction.js
+          CodeUri: ./graphql_api/resolvers/functions/Team/TeamsBySeasonFunction.js
+        
+        UpdateTeamStateFunction:
+          Runtime: 
+            Name: APPSYNC_JS
+            Version: 1.0.0
+          DataSource: ItemsDataSource
+          CodeUri: ./graphql_api/resolvers/functions/Team/UpdateTeamStateFunction.js
+        
+        AddNotificationTokenFunction:
+          Runtime: 
+            Name: APPSYNC_JS
+            Version: 1.0.0
+          DataSource: ItemsDataSource
+          CodeUri: ./graphql_api/resolvers/functions/User/AddNotificationTokenFunction.js
+        
+        RemoveNotificationTokenFunction:
+          Runtime: 
+            Name: APPSYNC_JS
+            Version: 1.0.0
+          DataSource: ItemsDataSource
+          CodeUri: ./graphql_api/resolvers/functions/User/RemoveNotificationTokenFunction.js
+
+        CreateUserFunction:
+          Runtime: 
+            Name: APPSYNC_JS
+            Version: 1.0.0
+          DataSource: ItemsDataSource
+          CodeUri: ./graphql_api/resolvers/functions/User/CreateUserFunction.js
+        
+        GetUserFunction:
+          Runtime: 
+            Name: APPSYNC_JS
+            Version: 1.0.0
+          DataSource: ItemsDataSource
+          CodeUri: ./graphql_api/resolvers/functions/User/GetUserFunction.js
+
+        MyFantasyTeamsFunction:
+          Runtime: 
+            Name: APPSYNC_JS
+            Version: 1.0.0
+          DataSource: ItemsDataSource
+          CodeUri: ./graphql_api/resolvers/functions/User/MyFantasyTeamsFunction.js
+        
+        UpdateUserFunction:
+          Runtime: 
+            Name: APPSYNC_JS
+            Version: 1.0.0
+          DataSource: ItemsDataSource
+          CodeUri: ./graphql_api/resolvers/functions/User/UpdateUserFunction.js
+        
+        UserFunction:
+          Runtime: 
+            Name: APPSYNC_JS
+            Version: 1.0.0
+          DataSource: ItemsDataSource
+          CodeUri: ./graphql_api/resolvers/functions/User/UserFunction.js
       Resolvers:
         Query:
           league:
@@ -155,19 +369,8 @@ Resources:
               Name: APPSYNC_JS
               Version: "1.0.0"
             Pipeline:
+            - GetLeagueInfoFunction
             - LeagueFunction
-          playersHistoryByLeague:
-            Runtime:
-              Name: APPSYNC_JS
-              Version: "1.0.0"
-            Pipeline:
-            - PlayersHistoryByLeagueFunction
-          playersBySeason:
-            Runtime:
-              Name: APPSYNC_JS
-              Version: "1.0.0"
-            Pipeline:
-            - PlayersBySeasonFunction
           season:
             Runtime:
               Name: APPSYNC_JS
@@ -180,52 +383,192 @@ Resources:
               Version: "1.0.0"
             Pipeline:
             - SpansFunction
+          playersHistoryByLeague:
+            Runtime:
+              Name: APPSYNC_JS
+              Version: "1.0.0"
+            Pipeline:
+            - PlayersHistoryByLeagueFunction
+          playersBySeason:
+            Runtime:
+              Name: APPSYNC_JS
+              Version: "1.0.0"
+            Pipeline:
+            - PlayersBySeasonFunction
           teamsBySeason:
             Runtime:
               Name: APPSYNC_JS
               Version: "1.0.0"
             Pipeline:
             - TeamsBySeasonFunction
+          user:
+            Runtime:
+              Name: APPSYNC_JS
+              Version: "1.0.0"
+            Pipeline:
+            - UserFunction
+          myFantasyTeams:
+            Runtime:
+              Name: APPSYNC_JS
+              Version: "1.0.0"
+            Pipeline:
+            - MyFantasyTeamsFunction
+          fantasyTeam:
+            Runtime:
+              Name: APPSYNC_JS
+              Version: "1.0.0"
+            Pipeline:
+            - GetLeagueInfoFunction
+            - FantasyTeamFunction
+          fantasyTeams:
+            Runtime:
+              Name: APPSYNC_JS
+              Version: "1.0.0"
+            Pipeline:
+            - FantasyTeamsFunction
+          fantasyLeaguePlayers:
+            Runtime:
+              Name: APPSYNC_JS
+              Version: "1.0.0"
+            Pipeline:
+            - FantasyLeaguePlayersFunction
+          playerStats:
+            Runtime:
+              Name: APPSYNC_JS
+              Version: "1.0.0"
+            Pipeline:
+            - PlayerStatsFunction
+          playerStatsForPlayer:
+            Runtime:
+              Name: APPSYNC_JS
+              Version: "1.0.0"
+            Pipeline:
+            - PlayerStatsForPlayerFunction
+          playerStatsOnDate:
+            Runtime:
+              Name: APPSYNC_JS
+              Version: "1.0.0"
+            Pipeline:
+            - PlayerStatsOnDateFunction
         Mutation:
-          createLeague:
-            Runtime:
-              Name: APPSYNC_JS
-              Version: "1.0.0"
-            Pipeline:
-            - CreateLeagueFunction
-          createPlayer:
-            Runtime:
-              Name: APPSYNC_JS
-              Version: "1.0.0"
-            Pipeline:
-            - CreatePlayerFunction
-          createPlayerHistory:
-            Runtime:
-              Name: APPSYNC_JS
-              Version: "1.0.0"
-            Pipeline:
-            - CreatePlayerHistoryFunction
-          createSeason:
-            Runtime:
-              Name: APPSYNC_JS
-              Version: "1.0.0"
-            Pipeline:
-            - CreateSeasonFunction
-          createSpan:
-            Runtime:
-              Name: APPSYNC_JS
-              Version: "1.0.0"
-            Pipeline:
-            - CreateSpanFunction
           createSport:
             Runtime:
               Name: APPSYNC_JS
               Version: "1.0.0"
             Pipeline:
             - CreateSportFunction
+          createSeason:
+            Runtime:
+              Name: APPSYNC_JS
+              Version: "1.0.0"
+            Pipeline:
+            - CreateSeasonFunction
           createTeam:
             Runtime:
               Name: APPSYNC_JS
               Version: "1.0.0"
             Pipeline:
             - CreateTeamFunction
+          createPlayer:
+            Runtime:
+              Name: APPSYNC_JS
+              Version: "1.0.0"
+            Pipeline:
+            - CreatePlayerFunction
+          createLeague:
+            Runtime:
+              Name: APPSYNC_JS
+              Version: "1.0.0"
+            Pipeline:
+            - CreateLeagueFunction
+          updateLeague:
+            Runtime:
+              Name: APPSYNC_JS
+              Version: "1.0.0"
+            Pipeline:
+            - UpdateLeagueFunction
+          createSpan:
+            Runtime:
+              Name: APPSYNC_JS
+              Version: "1.0.0"
+            Pipeline:
+            - CreateSpanFunction
+          createPlayerHistory:
+            Runtime:
+              Name: APPSYNC_JS
+              Version: "1.0.0"
+            Pipeline:
+            - CreatePlayerHistoryFunction
+          
+          createFantasyTeam:
+            Runtime:
+              Name: APPSYNC_JS
+              Version: "1.0.0"
+            Pipeline:
+            - GetLeagueInfoFunction
+            - GetLeagueTeamsInfoFunction
+            - CreateFantasyTeamFunction
+          updateFantasyTeamName:
+            Runtime:
+              Name: APPSYNC_JS
+              Version: "1.0.0"
+            Pipeline:
+            - UpdateFantasyTeamNameFunction
+          updateFantasyTeamLineup:
+            Runtime:
+              Name: APPSYNC_JS
+              Version: "1.0.0"
+            Pipeline:
+            - GetLeagueTeamsLineupsFunction
+            - UpdateFantasyTeamLineupFunction
+          updateFantasyTeamPayment:
+            Runtime:
+              Name: APPSYNC_JS
+              Version: "1.0.0"
+            Pipeline:
+            - UpdateFantasyTeamPaymentFunction
+          createUser:
+            Runtime:
+              Name: APPSYNC_JS
+              Version: "1.0.0"
+            Pipeline:
+            - CreateUserFunction
+          updateUser:
+            Runtime:
+              Name: APPSYNC_JS
+              Version: "1.0.0"
+            Pipeline:
+            - UpdateUserFunction
+          addNotificationToken:
+            Runtime:
+              Name: APPSYNC_JS
+              Version: "1.0.0"
+            Pipeline:
+            - AddNotificationTokenFunction
+          removeNotificationToken:
+            Runtime:
+              Name: APPSYNC_JS
+              Version: "1.0.0"
+            Pipeline:
+            - GetUserFunction
+            - RemoveNotificationTokenFunction
+          updateTeamState:
+            Runtime:
+              Name: APPSYNC_JS
+              Version: "1.0.0"
+            Pipeline:
+            - UpdateTeamStateFunction
+          updatePlayerStatsOnDate:
+            Runtime:
+              Name: APPSYNC_JS
+              Version: "1.0.0"
+            Pipeline:
+            - UpdatePlayerStatsOnDateFunction
+          updatePlayerCalculatedScore:
+            Runtime:
+              Name: APPSYNC_JS
+              Version: "1.0.0"
+            Pipeline:
+            - GetPlayerFunction
+            - GetFantasyTeamsForPlayerFunction
+            - UpdatePlayerCalculatedScoreFunction
