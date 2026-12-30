@@ -1,0 +1,247 @@
+schema {
+  query: Query
+  mutation: Mutation
+  subscription: Subscription
+}
+
+##############################
+# TYPES — SEASON DOMAIN (STATS)
+##############################
+
+type Stats {
+  points: Int
+  rebounds: Int
+  assists: Int
+  steals: Int
+  blocks: Int
+  turnovers: Int
+}
+
+type PlayerStats {
+  seasonId: ID!
+  playerId: ID!
+  gameDate: String!
+  stats: Stats!
+}
+
+##############################
+# TYPES — LEAGUE DOMAIN (SCORES)
+##############################
+
+type PlayerScore {
+  leagueId: ID!
+  playerId: ID!
+  gameDate: String!
+  score: Float!
+  totalScoreToday: Float
+  totalScoreSeason: Float
+}
+
+type FantasyTeam {
+  id: ID!
+  leagueId: ID!
+  gmId: ID!
+  teamName: String!
+  scoreToday: Float
+  scoreSeason: Float
+}
+
+##############################
+# CORE ENTITIES
+##############################
+
+type Season {
+  id: ID!
+  name: String!
+  sportId: ID!
+}
+
+type Team {
+  id: ID!
+  seasonId: ID!
+  name: String!
+}
+
+type Player {
+  id: ID!
+  seasonId: ID!
+  teamId: ID!
+  name: String!
+  positionTypeId: Int!
+}
+
+type Span {
+  id: ID!
+  leagueId: ID!
+  startDate: String!
+  endDate: String!
+}
+
+type FantasyLeaguePlayer {
+  id: ID!
+  leagueId: ID!
+  playerId: ID!
+  teamId: ID!
+  positionTypeId: Int!
+}
+
+type PlayerHistory {
+  id: ID!
+  leagueId: ID!
+  playerId: ID!
+  teamId: ID!
+  positionTypeId: Int!
+  history: [String!]!
+}
+
+##############################
+# PAGINATED TYPES
+##############################
+
+type PaginatedFantasyLeaguePlayers {
+  items: [FantasyLeaguePlayer!]!
+  nextToken: String
+}
+
+type PaginatedPlayersHistory {
+  items: [PlayerHistory!]!
+  nextToken: String
+}
+
+type PaginatedPlayerStats {
+  items: [PlayerStats!]!
+  nextToken: String
+}
+
+##############################
+# QUERIES
+##############################
+
+type Query {
+  playersBySeason(seasonId: ID!, limit: Int, nextToken: String): [Player!]!
+  teamsBySeason(seasonId: ID!, limit: Int, nextToken: String): [Team!]!
+  spans(leagueId: ID!, limit: Int, nextToken: String): [Span!]!
+
+  fantasyTeams(leagueId: ID!, limit: Int, nextToken: String): [FantasyTeam!]!
+  myFantasyTeams(limit: Int, nextToken: String): [FantasyTeam!]!
+
+  fantasyLeaguePlayers(
+    leagueId: ID!,
+    teamId: ID,
+    positionTypeId: Int,
+    limit: Int,
+    nextToken: String
+  ): PaginatedFantasyLeaguePlayers!
+
+  playersHistoryByLeague(
+    leagueId: ID!,
+    teamId: ID,
+    positionTypeId: Int,
+    limit: Int,
+    nextToken: String
+  ): PaginatedPlayersHistory!
+
+  playerStats(
+    seasonId: ID!,
+    limit: Int,
+    nextToken: String
+  ): PaginatedPlayerStats!
+
+  playerStatsForPlayer(
+    seasonId: ID!,
+    playerId: ID!,
+    limit: Int,
+    nextToken: String
+  ): PaginatedPlayerStats!
+
+  playerStatsOnDate(
+    seasonId: ID!,
+    gameDate: String!,
+    limit: Int,
+    nextToken: String
+  ): PaginatedPlayerStats!
+}
+
+##############################
+# MUTATIONS
+##############################
+
+type Mutation {
+  updateFantasyTeamName(
+    fantasyTeamId: ID!,
+    newName: String!
+  ): MutationResult!
+
+  updateFantasyTeamLineup(
+    fantasyTeamId: ID!,
+    lineup: [ID!]!
+  ): LineupMutationResult!
+
+  updateLeagueSettings(
+    leagueId: ID!,
+    settings: AWSJSON!
+  ): MutationResult!
+
+  # SEASON DOMAIN — REAL STATS
+  updatePlayerStatsOnDate(
+    seasonId: ID!,
+    playerId: ID!,
+    gameDate: String!,
+    stats: StatsInput!
+  ): MutationResult!
+
+  # LEAGUE DOMAIN — FANTASY SCORING
+  updatePlayerCalculatedScore(
+    leagueId: ID!,
+    playerId: ID!,
+    gameDate: String!,
+    score: Float!
+  ): PlayerScore!
+
+  updateFantasyTeamScore(
+    fantasyTeamId: ID!,
+    scoreToday: Float!,
+    scoreSeason: Float!
+  ): FantasyTeam!
+}
+
+##############################
+# INPUT TYPES
+##############################
+
+input StatsInput {
+  points: Int
+  rebounds: Int
+  assists: Int
+  steals: Int
+  blocks: Int
+  turnovers: Int
+}
+
+##############################
+# MUTATION RESULT TYPES
+##############################
+
+type MutationResult {
+  success: Boolean!
+}
+
+type LineupMutationResult {
+  success: Boolean!
+  lineupId: ID
+  validationSummary: AWSJSON
+}
+
+##############################
+# SUBSCRIPTIONS
+##############################
+
+type Subscription {
+  # Fires when league scoring changes for a player
+  playerCalculatedScoreUpdated(leagueId: ID!, playerId: ID!): PlayerScore
+    @aws_subscribe(mutations: ["updatePlayerCalculatedScore"])
+
+  # Fires when fantasy team aggregate score changes
+  fantasyTeamScoreUpdated(leagueId: ID!, fantasyTeamId: ID!): FantasyTeam
+    @aws_subscribe(mutations: ["updateFantasyTeamScore"])
+}

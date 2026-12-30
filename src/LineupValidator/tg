@@ -1,0 +1,23 @@
+│
+├── src/
+│   └── LineupValidator/
+│       ├── LineupValidator.csproj
+│       ├── Function.cs
+│       ├── Models/
+│       │   ├── LineupRequest.cs
+│       │   ├── LineupValidationResult.cs
+│       │   ├── Player.cs
+│       │   ├── Team.cs
+│       │   └── LeagueRules.cs
+│       ├── Services/
+│       │   ├── LineupValidationService.cs
+│       │   ├── DuplicateLineupChecker.cs
+│       │   ├── PositionRulesValidator.cs
+│       │   ├── TeamRulesValidator.cs
+│       │   └── ScoringRulesValidator.cs
+│       ├── Dynamo/
+│       │   ├── FantasyTeamRepository.cs
+│       │   ├── PlayerRepository.cs
+│       │   ├── LeagueRepository.cs
+│       │   └── StatsRepository.cs
+│       └── Program.cs

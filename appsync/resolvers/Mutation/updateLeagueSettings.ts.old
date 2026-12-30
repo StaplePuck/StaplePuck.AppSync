@@ -1,0 +1,115 @@
+// import { pkLeague, skLeague } from "../utils";
+// import {
+//   Context,
+//   util,
+// } from "@aws-appsync/utils";
+
+// import {
+//   MutationUpdateLeagueSettingsArgs,
+//   MutationResult
+// } from "../types/generated";
+
+// /**
+//  * REQUEST
+//  */
+// export function request(
+//   ctx: Context<MutationUpdateLeagueSettingsArgs>
+// ) {
+//   const { leagueId, settings } = ctx.args;
+
+//   return {
+//     operation: "UpdateItem",
+//     key: {
+//       PK: pkLeague(leagueId),
+//       SK: skLeague(leagueId)
+//     },
+//     update: {
+//       expression: "SET settings = :s",
+//       expressionValues: {
+//         ":s": settings
+//       }
+//     }
+//   };
+// }
+
+// /**
+//  * RESPONSE
+//  */
+// export function response(ctx: Context): MutationResult {
+//   try {
+//     const result = ctx.prev?.result;
+//     if (!result) {
+//       util.error("Empty mutation result", "InternalError");
+//     }
+
+//     return {
+//       __typename: "MutationResult",
+//       success: true
+//     };
+//   } catch (err: any) {
+//     util.error(
+//       err.message ?? "UpdateLeagueSettingsResponseError",
+//       err.errorType ?? "InternalError"
+//     );
+//   }
+// }
+
+// // /**
+// //  * AUTH RESPONSE
+// //  */
+// // export function aresponse(ctx: Context) {
+// //   try {
+// //     const identity = ctx.identity;
+
+// //     let userId: string | null = null;
+
+// //     // Cognito or OIDC
+// //     if (identity && "sub" in identity) {
+// //       userId = (identity as AppSyncIdentityCognito | AppSyncIdentityOIDC).sub;
+// //     }
+
+// //     // Lambda authorizer (if your authorizer sets sub)
+// //     if (!userId && identity && "resolverContext" in identity) {
+// //       const lambdaSub = (identity as AppSyncIdentityLambda).resolverContext?.sub;
+// //       if (typeof lambdaSub === "string") {
+// //         userId = lambdaSub;
+// //       }
+// //     }
+
+// //     if (!userId) {
+// //       util.error("Authentication required", "Unauthorized");
+// //     }
+
+// //     const league = ctx.prev?.result?.attributes;
+// //     if (!league) {
+// //       util.error("League not found", "NotFound");
+// //     }
+
+// //     /**
+// //      * commissioners may be:
+// //      * - DynamoDB raw: { commissioners: { L: [ { S: "user1" }, { S: "user2" } ] } }
+// //      * - Unmarshalled JS: { commissioners: ["user1", "user2"] }
+// //      */
+// //     let commissioners: string[] = [];
+
+// //     if (Array.isArray(league.commissioners)) {
+// //       commissioners = league.commissioners;
+// //     } else if (league.commissioners?.L) {
+// //       commissioners = league.commissioners.L.map((c: any) => c.S);
+// //     }
+
+// //     if (!commissioners.includes(userId)) {
+// //       util.error(
+// //         "Only commissioners can update league settings",
+// //         "Unauthorized"
+// //       );
+// //     }
+
+// //     return ctx.prev?.result;
+// //   } catch (err: any) {
+// //     util.error(
+// //       err.message ?? "UpdateLeagueSettingsAuthError",
+// //       err.errorType ?? "InternalError"
+// //     );
+// //   }
+// // }

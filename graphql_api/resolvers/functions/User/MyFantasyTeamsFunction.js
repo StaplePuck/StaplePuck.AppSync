@@ -1,23 +1,18 @@
-import { util } from '@aws-appsync/utils';
+import { buildGSI1PK  } from "../utils.js";
+import { queryDynamo, responseDynamo } from "../dynamo.js";
 
 export function request(ctx) {
-  const id = ctx.identity.sub;
-  const PK = `USER#${id}`;
-  
-  return {
-    operation: 'Query',
-    index: 'GSI1',
-    query: {
-        expression: 'GSI1PK = :pk and begins_with(GSI1SK, :type)',
-        expressionValues: util.dynamodb.toMapValues({ ':pk': PK, ':type': 'FANTASYTEAM#' }),
-    },
-  };
+  const userId = ctx.identity.sub;
+
+  return queryDynamo({
+    ctx,
+    index: "GSI1",
+    pk: buildGSI1PK("USER", userId),
+    skPrefix: "FANTASYTEAM#",
+    limitDefault: 100
+  });
 }
 
 export function response(ctx) {
-  if (ctx.error) {
-    util.error(ctx.error.message, ctx.error.type);
-  }
-  
-  return ctx.result.items;
+  return responseDynamo(ctx);
 }

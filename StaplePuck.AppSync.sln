@@ -1,11 +1,13 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
-# Visual Studio Version 17
-VisualStudioVersion = 17.9.34902.65
+# Visual Studio Version 18
+VisualStudioVersion = 18.10.12201.205 stable
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{95003773-5D4E-4AD9-8B87-02E17777C4CB}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "StaplePuck.AppSync.UpdateFantasyTeamLineup", "src\StaplePuck.AppSync.UpdateFantasyTeamLineup\StaplePuck.AppSync.UpdateFantasyTeamLineup.csproj", "{72B50196-6C6A-4C63-B185-25656A017D6A}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LineupValidator", "src\LineupValidator\LineupValidator.csproj", "{5448F75E-52CA-47DC-BDA7-7F5A35074431}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -17,12 +19,17 @@ Global
 		{72B50196-6C6A-4C63-B185-25656A017D6A}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{72B50196-6C6A-4C63-B185-25656A017D6A}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{72B50196-6C6A-4C63-B185-25656A017D6A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5448F75E-52CA-47DC-BDA7-7F5A35074431}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5448F75E-52CA-47DC-BDA7-7F5A35074431}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5448F75E-52CA-47DC-BDA7-7F5A35074431}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5448F75E-52CA-47DC-BDA7-7F5A35074431}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{72B50196-6C6A-4C63-B185-25656A017D6A} = {95003773-5D4E-4AD9-8B87-02E17777C4CB}
+		{5448F75E-52CA-47DC-BDA7-7F5A35074431} = {95003773-5D4E-4AD9-8B87-02E17777C4CB}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {706CC90F-4C17-4D83-99AF-B91D1AA66D1F}

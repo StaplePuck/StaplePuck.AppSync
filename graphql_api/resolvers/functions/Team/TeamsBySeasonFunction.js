@@ -1,21 +1,15 @@
-import { util } from '@aws-appsync/utils';
+import { buildPK } from "../utils.js";
+import { queryDynamo, responseDynamo } from "../dynamo.js";
 
 export function request(ctx) {
-  const { seasonId } = ctx.args;
-  const PK = `SEASON#${seasonId}`;
-  return {
-    operation: 'Query',
-    query: {
-      expression: 'PK = :pk and begins_with(SK, :type)',
-      expressionValues: util.dynamodb.toMapValues({ ':pk': PK, ':type': 'TEAM#' }),
-    },
-  };
+  return queryDynamo({
+    ctx,
+    pk: buildPK("SEASON", ctx.args.seasonId),
+    skPrefix: "TEAM#",
+    limitDefault: 50
+  });
 }
 
 export function response(ctx) {
-  if (ctx.error) {
-    util.error(ctx.error.message, ctx.error.type);
-  }
-  
-  return ctx.result.items;
+  return responseDynamo(ctx);
 }

@@ -1,0 +1,351 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Fantasy Sports AppSync API with Season Stats, League Scoring, Fantasy Team Aggregates, Subscriptions, and Lineup Validation
+Parameters:
+  Auth0Issuer: 
+    Type: String
+Globals:
+  Function:
+    Runtime: nodejs20.x
+    Timeout: 10
+
+############################################################
+# DynamoDB Single Table
+############################################################
+Resources:
+
+  FantasyTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "${AWS::StackName}-Table"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+        - AttributeName: GSI1PK
+          AttributeType: S
+        - AttributeName: GSI1SK
+          AttributeType: S
+        - AttributeName: GSI2PK
+          AttributeType: S
+        - AttributeName: GSI2SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: GSI1
+          KeySchema:
+            - AttributeName: GSI1PK
+              KeyType: HASH
+            - AttributeName: GSI1SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: GSI2
+          KeySchema:
+            - AttributeName: GSI2PK
+              KeyType: HASH
+            - AttributeName: GSI2SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
+  ############################################################
+  # AppSync API (Auth0 OIDC)
+  ############################################################
+  GraphQLApi:
+    Type: AWS::AppSync::GraphQLApi
+    Properties:
+      Name: !Sub "${AWS::StackName}-GraphQLAPI"
+      AuthenticationType: API_KEY
+      AdditionalAuthenticationProviders:
+        - AuthenticationType: AWS_IAM
+        - AuthenticationType: OPENID_CONNECT
+          OpenIDConnectConfig:
+            Issuer: !Ref Auth0Issuer
+
+  GraphQLSchema:
+    Type: AWS::AppSync::GraphQLSchema
+    Properties:
+      ApiId: !Ref GraphQLApi
+      DefinitionS3Location: appsync/schema.graphql
+
+  ############################################################
+  # Data Sources
+  ############################################################
+  FantasyTableDS:
+    Type: AWS::AppSync::DataSource
+    Properties:
+      ApiId: !Ref GraphQLApi
+      Name: FantasyTableDS
+      Type: AMAZON_DYNAMODB
+      DynamoDBConfig:
+        TableName: !Ref FantasyTable
+        AwsRegion: !Ref AWS::Region
+      ServiceRoleArn: !GetAtt AppSyncDynamoRole.Arn
+
+  LineupLambdaDS:
+    Type: AWS::AppSync::DataSource
+    Properties:
+      ApiId: !Ref GraphQLApi
+      Name: LineupLambdaDS
+      Type: AWS_LAMBDA
+      LambdaConfig:
+        LambdaFunctionArn: !GetAtt LineupValidatorLambda.Arn
+      ServiceRoleArn: !GetAtt AppSyncLambdaRole.Arn
+
+  ############################################################
+  # IAM Roles
+  ############################################################
+  AppSyncDynamoRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: appsync.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: AppSyncDynamoAccess
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - dynamodb:Query
+                  - dynamodb:GetItem
+                  - dynamodb:UpdateItem
+                  - dynamodb:PutItem
+                  - dynamodb:TransactWriteItems
+                Resource: "*"
+
+  AppSyncLambdaRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: appsync.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: AppSyncLambdaInvoke
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: "*"
+
+  ############################################################
+  # Lambda: Lineup Validator (.NET)
+  ############################################################
+  LineupValidatorLambda:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: src/LineupValidator/
+      Handler: LineupValidator::LineupValidator.Function::FunctionHandler
+      Runtime: dotnet10
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref FantasyTable
+
+  ###############################################
+  # QUERY RESOLVERS
+  ###############################################
+
+  PlayersBySeasonResolver:
+    Type: AWS::AppSync::Resolver
+    Properties:
+      ApiId: !Ref GraphQLApi
+      TypeName: Query
+      FieldName: playersBySeason
+      DataSourceName: FantasyTableDS
+      CodeUri: appsync/resolvers/Query/playersBySeason.js
+      Runtime: APPSYNC_JS
+
+  TeamsBySeasonResolver:
+    Type: AWS::AppSync::Resolver
+    Properties:
+      ApiId: !Ref GraphQLApi
+      TypeName: Query
+      FieldName: teamsBySeason
+      DataSourceName: FantasyTableDS
+      CodeUri: appsync/resolvers/Query/teamsBySeason.js
+      Runtime: APPSYNC_JS
+
+  SpansResolver:
+    Type: AWS::AppSync::Resolver
+    Properties:
+      ApiId: !Ref GraphQLApi
+      TypeName: Query
+      FieldName: spans
+      DataSourceName: FantasyTableDS
+      CodeUri: appsync/resolvers/Query/spans.js
+      Runtime: APPSYNC_JS
+
+  FantasyTeamsResolver:
+    Type: AWS::AppSync::Resolver
+    Properties:
+      ApiId: !Ref GraphQLApi
+      TypeName: Query
+      FieldName: fantasyTeams
+      DataSourceName: FantasyTableDS
+      CodeUri: appsync/resolvers/Query/fantasyTeams.js
+      Runtime: APPSYNC_JS
+
+  MyFantasyTeamsResolver:
+    Type: AWS::AppSync::Resolver
+    Properties:
+      ApiId: !Ref GraphQLApi
+      TypeName: Query
+      FieldName: myFantasyTeams
+      DataSourceName: FantasyTableDS
+      CodeUri: appsync/resolvers/Query/myFantasyTeams.js
+      Runtime: APPSYNC_JS
+
+  FantasyLeaguePlayersResolver:
+    Type: AWS::AppSync::Resolver
+    Properties:
+      ApiId: !Ref GraphQLApi
+      TypeName: Query
+      FieldName: fantasyLeaguePlayers
+      DataSourceName: FantasyTableDS
+      CodeUri: appsync/resolvers/Query/fantasyLeaguePlayers.js
+      Runtime: APPSYNC_JS
+
+  PlayersHistoryByLeagueResolver:
+    Type: AWS::AppSync::Resolver
+    Properties:
+      ApiId: !Ref GraphQLApi
+      TypeName: Query
+      FieldName: playersHistoryByLeague
+      DataSourceName: FantasyTableDS
+      CodeUri: appsync/resolvers/Query/playersHistoryByLeague.js
+      Runtime: APPSYNC_JS
+
+  PlayerStatsResolver:
+    Type: AWS::AppSync::Resolver
+    Properties:
+      ApiId: !Ref GraphQLApi
+      TypeName: Query
+      FieldName: playerStats
+      DataSourceName: FantasyTableDS
+      CodeUri: appsync/resolvers/Query/playerStats.js
+      Runtime: APPSYNC_JS
+
+  PlayerStatsForPlayerResolver:
+    Type: AWS::AppSync::Resolver
+    Properties:
+      ApiId: !Ref GraphQLApi
+      TypeName: Query
+      FieldName: playerStatsForPlayer
+      DataSourceName: FantasyTableDS
+      CodeUri: appsync/resolvers/Query/playerStatsForPlayer.js
+      Runtime: APPSYNC_JS
+
+  PlayerStatsOnDateResolver:
+    Type: AWS::AppSync::Resolver
+    Properties:
+      ApiId: !Ref GraphQLApi
+      TypeName: Query
+      FieldName: playerStatsOnDate
+      DataSourceName: FantasyTableDS
+      CodeUri: appsync/resolvers/Query/playerStatsOnDate.js
+      Runtime: APPSYNC_JS
+
+  ###############################################
+  # MUTATION RESOLVERS
+  ###############################################
+
+  UpdatePlayerStatsOnDateResolver:
+    Type: AWS::AppSync::Resolver
+    Properties:
+      ApiId: !Ref GraphQLApi
+      TypeName: Mutation
+      FieldName: updatePlayerStatsOnDate
+      DataSourceName: FantasyTableDS
+      CodeUri: appsync/resolvers/Mutation/updatePlayerStatsOnDate.js
+      Runtime: APPSYNC_JS
+
+  UpdatePlayerCalculatedScoreResolver:
+    Type: AWS::AppSync::Resolver
+    Properties:
+      ApiId: !Ref GraphQLApi
+      TypeName: Mutation
+      FieldName: updatePlayerCalculatedScore
+      DataSourceName: FantasyTableDS
+      CodeUri: appsync/resolvers/Mutation/updatePlayerCalculatedScore.js
+      Runtime: APPSYNC_JS
+
+  UpdateFantasyTeamScoreResolver:
+    Type: AWS::AppSync::Resolver
+    Properties:
+      ApiId: !Ref GraphQLApi
+      TypeName: Mutation
+      FieldName: updateFantasyTeamScore
+      DataSourceName: FantasyTableDS
+      CodeUri: appsync/resolvers/Mutation/updateFantasyTeamScore.js
+      Runtime: APPSYNC_JS
+
+  UpdateFantasyTeamNameResolver:
+    Type: AWS::AppSync::Resolver
+    Properties:
+      ApiId: !Ref GraphQLApi
+      TypeName: Mutation
+      FieldName: updateFantasyTeamName
+      DataSourceName: FantasyTableDS
+      CodeUri: appsync/resolvers/Mutation/updateFantasyTeamName.js
+      Runtime: APPSYNC_JS
+
+  UpdateFantasyTeamLineupResolver:
+    Type: AWS::AppSync::Resolver
+    Properties:
+      ApiId: !Ref GraphQLApi
+      TypeName: Mutation
+      FieldName: updateFantasyTeamLineup
+      DataSourceName: LineupLambdaDS
+      CodeUri: appsync/resolvers/Mutation/updateFantasyTeamLineup.js
+      Runtime: APPSYNC_JS
+
+  UpdateLeagueSettingsResolver:
+    Type: AWS::AppSync::Resolver
+    Properties:
+      ApiId: !Ref GraphQLApi
+      TypeName: Mutation
+      FieldName: updateLeagueSettings
+      DataSourceName: FantasyTableDS
+      CodeUri: appsync/resolvers/Mutation/updateLeagueSettings.js
+      Runtime: APPSYNC_JS
+
+  ###############################################
+  # SUBSCRIPTION RESOLVERS
+  ###############################################
+
+  PlayerCalculatedScoreUpdatedResolver:
+    Type: AWS::AppSync::Resolver
+    Properties:
+      ApiId: !Ref GraphQLApi
+      TypeName: Subscription
+      FieldName: playerCalculatedScoreUpdated
+      DataSourceName: FantasyTableDS
+      CodeUri: appsync/resolvers/Subscription/playerCalculatedScoreUpdated.js
+      Runtime: APPSYNC_JS
+
+  FantasyTeamScoreUpdatedResolver:
+    Type: AWS::AppSync::Resolver
+    Properties:
+      ApiId: !Ref GraphQLApi
+      TypeName: Subscription
+      FieldName: fantasyTeamScoreUpdated
+      DataSourceName: FantasyTableDS
+      CodeUri: appsync/resolvers/Subscription/fantasyTeamScoreUpdated.js
+      Runtime: APPSYNC_JS

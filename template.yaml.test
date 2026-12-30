@@ -1,0 +1,93 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: AppSync API for StaplePuck
+Parameters:
+  Auth0Issuer: 
+    Type: String
+Resources:
+  DynamoTable:
+    Type: "AWS::DynamoDB::Table"
+    Properties:
+      TableName: !Sub "${AWS::StackName}-Table"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+        - AttributeName: GSI1PK
+          AttributeType: S
+        - AttributeName: GSI1SK
+          AttributeType: S
+        - AttributeName: GSI2PK
+          AttributeType: S
+        - AttributeName: GSI2SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: GSI1
+          KeySchema:
+            - AttributeName: GSI1PK
+              KeyType: HASH
+            - AttributeName: GSI1SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: GSI2
+          KeySchema:
+            - AttributeName: GSI2PK
+              KeyType: HASH
+            - AttributeName: GSI2SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
+  UpdateFantasyTeamFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Handler: HttpApi::HttpApi.LambdaEntryPoint::FunctionHandlerAsync
+      Runtime: dotnet8
+      CodeUri: src/StaplePuck.AppSync.UpdateFantasyTeamLineup
+      MemorySize: 256
+      Timeout: 30
+      Policies:
+      - AWSLambda_FullAccess
+  GraphQLAPI:
+    Type: AWS::Serverless::GraphQLApi
+    Properties:
+      Name: !Sub "${AWS::StackName}-GraphQLAPI"
+      SchemaUri: ./graphql_api/schema.graphql
+      ApiKeys:
+        TestApiKey:
+          Description: Test Api Key
+      Auth:
+        Type: API_KEY
+        Additional:
+          - Type: AWS_IAM
+          - Type: OPENID_CONNECT
+            OpenIDConnect:
+              Issuer: !Ref Auth0Issuer
+      EnvironmentVariables:
+        TableName:  !Select [1, !Split ['/', !GetAtt DynamoTable.Arn]] 
+      DataSources:
+        DynamoDb:
+          ItemsDataSource:
+            TableName: !Ref DynamoTable
+            TableArn: !GetAtt DynamoTable.Arn
+        Lambda:
+          UpdateFantasyTeamLineupLambda:
+            FunctionArn: !GetAtt UpdateFantasyTeamFunction.Arn
+
+      Functions:
+        PlayersBySeasonResolver:
+          Runtime: 
+            Name: APPSYNC_JS
+            Version: 1.0.0
+          DataSource: ItemsDataSource
+          CodeUri: ./appsync/resolvers/Query/playersBySeason.js
+
+

@@ -1,0 +1,22 @@
+{
+  "name": "staplepuck-appsync",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "prebuild": "npm run codegen",
+    "codegen": "graphql-codegen --config codegen.yml",
+    "deploy": "sam deploy --guided",
+    "build": "esbuild --bundle --sourcemap=inline --sources-content=false --target=esnext --platform=node --format=esm --external:@aws-appsync/utils --outdir=out/appsync appsync/**/*.ts",
+    "clean": "rm -rf out"
+  },
+  "devDependencies": {
+    "@graphql-codegen/cli": "^7.4.1",
+    "@graphql-codegen/typescript": "^6.1.0",
+    "@graphql-codegen/typescript-resolvers": "^6.1.0",
+    "esbuild": "^0.23.0",
+    "typescript": "^5.0.0"
+  },
+  "dependencies": {
+    "@aws-appsync/utils": "^2.1.1"
+  }
+}

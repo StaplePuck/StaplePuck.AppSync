@@ -1,0 +1,240 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: StaplePuck AppSync API
+
+Parameters:
+  Auth0Issuer:
+    Type: String
+
+Resources:
+
+  ############################################
+  # DynamoDB Table
+  ############################################
+  DynamoTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub "${AWS::StackName}-Table"
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: PK
+          AttributeType: S
+        - AttributeName: SK
+          AttributeType: S
+        - AttributeName: GSI1PK
+          AttributeType: S
+        - AttributeName: GSI1SK
+          AttributeType: S
+        - AttributeName: GSI2PK
+          AttributeType: S
+        - AttributeName: GSI2SK
+          AttributeType: S
+      KeySchema:
+        - AttributeName: PK
+          KeyType: HASH
+        - AttributeName: SK
+          KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: GSI1
+          KeySchema:
+            - AttributeName: GSI1PK
+              KeyType: HASH
+            - AttributeName: GSI1SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: GSI2
+          KeySchema:
+            - AttributeName: GSI2PK
+              KeyType: HASH
+            - AttributeName: GSI2SK
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
+  ############################################
+  # Lambda for updateFantasyTeamLineup.lambda.js
+  ############################################
+  # UpdateFantasyTeamLineupLambda:
+  #   Type: AWS::Serverless::Function
+  #   Properties:
+  #     Runtime: nodejs18.x
+  #     Handler: updateFantasyTeamLineup.lambda.handler
+  #     CodeUri: C:/Repos/StaplePuck.AppSync/appsync/resolvers/Mutation
+  #     MemorySize: 256
+  #     Timeout: 30
+  #     Policies:
+  #       - AWSLambdaBasicExecutionRole
+
+  ############################################
+  # AppSync API
+  ############################################
+  GraphQLAPI:
+    Type: AWS::Serverless::GraphQLApi
+    Properties:
+      Name: !Sub "${AWS::StackName}-GraphQLAPI"
+
+      SchemaUri: C:/Repos/StaplePuck.AppSync/appsync/schema.graphql
+
+      ApiKeys:
+        DevKey:
+          Description: Dev API Key
+
+      Auth:
+        Type: API_KEY
+        Additional:
+          - Type: AWS_IAM
+          - Type: OPENID_CONNECT
+            OpenIDConnect:
+              Issuer: !Ref Auth0Issuer
+
+      EnvironmentVariables:
+        TableName: !Select [1, !Split ['/', !GetAtt DynamoTable.Arn]]
+
+      ############################################
+      # Data Sources
+      ############################################
+      DataSources:
+        DynamoDb:
+          ItemsDataSource:
+            TableName: !Ref DynamoTable
+            TableArn: !GetAtt DynamoTable.Arn
+
+        Lambda:
+          UpdateFantasyTeamLineupLambda:
+            FunctionArn: !GetAtt UpdateFantasyTeamLineupLambda.Arn
+
+      ############################################
+      # AppSync JS Functions (auto-loaded)
+      ############################################
+      Functions:
+
+        # Shared utility JS files
+        DynamoUtil:
+          Runtime:
+            Name: APPSYNC_JS
+            Version: 1.0.0
+          CodeUri: C:/Repos/StaplePuck.AppSync/appsync/resolvers/dynamo.js
+
+        FiltersUtil:
+          Runtime:
+            Name: APPSYNC_JS
+            Version: 1.0.0
+          CodeUri: C:/Repos/StaplePuck.AppSync/appsync/resolvers/filters.js
+
+        UtilsUtil:
+          Runtime:
+            Name: APPSYNC_JS
+            Version: 1.0.0
+          CodeUri: C:/Repos/StaplePuck.AppSync/appsync/resolvers/utils.js
+
+        ############################################
+        # Query Functions
+        ############################################
+
+        PlayersBySeasonFunction:
+          Runtime:
+            Name: APPSYNC_JS
+            Version: 1.0.0
+          DataSource: ItemsDataSource
+          CodeUri: C:/Repos/StaplePuck.AppSync/appsync/resolvers/Query/playersBySeason.js
+
+        FantasyLeaguePlayersFunction:
+          Runtime:
+            Name: APPSYNC_JS
+            Version: 1.0.0
+          DataSource: ItemsDataSource
+          CodeUri: C:/Repos/StaplePuck.AppSync/appsync/resolvers/Query/fantasyLeaguePlayers.filter.js
+
+        # (repeat for all Query resolvers)
+        # myFantasyTeams, fantasyTeams, playerStats, etc.
+
+        ############################################
+        # Mutation Functions
+        ############################################
+
+        UpdateFantasyTeamLineupFunction:
+          Runtime:
+            Name: APPSYNC_JS
+            Version: 1.0.0
+          DataSource: UpdateFantasyTeamLineupLambda
+          CodeUri: C:/Repos/StaplePuck.AppSync/appsync/resolvers/Mutation/updateFantasyTeamLineup.auth.js
+
+        UpdateFantasyTeamNameFunction:
+          Runtime:
+            Name: APPSYNC_JS
+            Version: 1.0.0
+          DataSource: ItemsDataSource
+          CodeUri: C:/Repos/StaplePuck.AppSync/appsync/resolvers/Mutation/updateFantasyTeamName.request.js
+
+        # (repeat for all Mutation resolvers)
+
+        ############################################
+        # Subscription Functions
+        ############################################
+
+        FantasyTeamScoreUpdatedFunction:
+          Runtime:
+            Name: APPSYNC_JS
+            Version: 1.0.0
+          CodeUri: C:/Repos/StaplePuck.AppSync/appsync/resolvers/Subscription/fantasyTeamScoreUpdated.response.js
+
+        PlayerCalculatedScoreUpdatedFunction:
+          Runtime:
+            Name: APPSYNC_JS
+            Version: 1.0.0
+          CodeUri: C:/Repos/StaplePuck.AppSync/appsync/resolvers/Subscription/playerCalculatedScoreUpdated.response.js
+
+      ############################################
+      # Pipeline Resolvers
+      ############################################
+      Resolvers:
+
+        Query:
+          playersBySeason:
+            Runtime:
+              Name: APPSYNC_JS
+              Version: 1.0.0
+            Pipeline:
+              - PlayersBySeasonFunction
+
+          fantasyLeaguePlayers:
+            Runtime:
+              Name: APPSYNC_JS
+              Version: 1.0.0
+            Pipeline:
+              - FantasyLeaguePlayersFunction
+
+          # (repeat for all Query resolvers)
+
+        Mutation:
+          updateFantasyTeamLineup:
+            Runtime:
+              Name: APPSYNC_JS
+              Version: 1.0.0
+            Pipeline:
+              - UpdateFantasyTeamLineupFunction
+
+          updateFantasyTeamName:
+            Runtime:
+              Name: APPSYNC_JS
+              Version: 1.0.0
+            Pipeline:
+              - UpdateFantasyTeamNameFunction
+
+          # (repeat for all Mutation resolvers)
+
+        Subscription:
+          fantasyTeamScoreUpdated:
+            Runtime:
+              Name: APPSYNC_JS
+              Version: 1.0.0
+            Pipeline:
+              - FantasyTeamScoreUpdatedFunction
+
+          playerCalculatedScoreUpdated:
+            Runtime:
+              Name: APPSYNC_JS
+              Version: 1.0.0
+            Pipeline:
+              - PlayerCalculatedScoreUpdatedFunction
